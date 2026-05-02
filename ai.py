@@ -161,6 +161,56 @@ def _polish_gemini(
         return raw_notes, f"Gemini call failed ({exc.__class__.__name__}): {exc}"
 
 
+def polish_from_meeting(
+    subject: str,
+    body: str,
+    attendees: list[str],
+    meeting_type: str,
+    duration_hours: float,
+    matter_label: str,
+    *,
+    extra_notes: str = "",
+    provider: str | None = None,
+    openai_model: str | None = None,
+    gemini_model: str | None = None,
+) -> tuple[str, str | None]:
+    """Polish a time-entry narrative from a calendar event.
+
+    Builds a richer prompt than polish_entry: meeting type, attendees, and
+    the event subject/body are all passed so the LLM can produce a precise
+    legal billing narrative without any hand-typing.
+
+    *extra_notes* allows the lawyer to add supplementary context.
+    """
+    # Map meeting_type to billing phrase
+    type_phrase = {
+        "telephone": "Telephone call",
+        "virtual": "Conference via video conference",
+        "in_person": "Conference",
+    }.get(meeting_type, "Conference")
+
+    attendees_str = "; ".join(attendees) if attendees else "(attendees not available)"
+
+    raw_notes = (
+        f"[Meeting type: {type_phrase}]\n"
+        f"[Attendees: {attendees_str}]\n"
+        f"[Subject: {subject}]\n"
+    )
+    if body:
+        raw_notes += f"[Meeting notes/body: {body[:400]}]\n"
+    if extra_notes.strip():
+        raw_notes += f"[Additional lawyer notes: {extra_notes.strip()}]\n"
+
+    return polish_entry(
+        raw_notes=raw_notes,
+        matter_label=matter_label,
+        duration_hours=duration_hours,
+        provider=provider,
+        openai_model=openai_model,
+        gemini_model=gemini_model,
+    )
+
+
 def polish_entry(
     raw_notes: str,
     matter_label: str,

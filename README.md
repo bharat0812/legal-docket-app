@@ -1,12 +1,11 @@
 # Legal Time Docket
 
-A Streamlit app where a lawyer enters rough notes about a task, the LLM
-polishes them into a formal billable narrative, and at end of day/week the
-app assembles a clean docket grouped by matter that can be copied or emailed.
+A Streamlit app for lawyers that turns rough notes (or Outlook calendar events)
+into polished billable narratives, organises them into a docket by matter, and
+generates professional PDF invoices styled after standard Canadian law firm format.
 
-Built as a single-user prototype for fast feedback. Real auth, multi-user,
-and confidentiality features are intentionally deferred — see the plan in
-`.cursor/plans/legal-docket-app_*.plan.md` for the roadmap.
+Built as a single-user prototype for fast feedback. Real auth and multi-user
+features are intentionally deferred.
 
 ## Local setup
 
@@ -40,12 +39,21 @@ is not a cold start. Once you create your first matter, the seed data hides.
 2. **Today** — review entries for any date, edit the narrative, mark
    thumbs-up/down, delete. The raw notes and the original LLM draft are
    kept on every entry so the prompt can be tuned later.
-3. **Matters** — add, edit, archive matters.
+3. **Matters** — add, edit, archive matters. Each matter now includes billing
+   details (contact, address, HST %, retainer balance) and calendar keywords
+   for auto-matching Outlook events.
 4. **Generate Docket** — pick a date range, preview as plain text or HTML,
    download as CSV / HTML, or open a pre-filled email in your mail client.
-5. **Settings** — lawyer profile, **OpenAI vs Gemini** for the polish step
-   (each with its own model id), full data export (CSV + JSON), and the
-   feedback log.
+5. **Invoices** — select a matter and date range, preview unbilled entries,
+   generate a PDF invoice (HST on full fees, retainer as credit), and track
+   status (draft → sent → paid).
+6. **Calendar Sync** — connect your Outlook calendar (personal or M365) via
+   device-code flow, or use **Demo seed meetings** to try without signing in.
+   Meetings are auto-matched to matters, meeting type is detected, and a
+   polished narrative is generated before import.
+7. **Settings** — lawyer profile, firm details (for invoice header/footer),
+   banking info, Outlook client ID, LLM provider/model, full data export,
+   and the feedback log.
 
 ### Gemini setup
 
@@ -54,6 +62,27 @@ is not a cold start. Once you create your first matter, the seed data hides.
 3. Set `LLM_PROVIDER=gemini` and optionally `GEMINI_MODEL=gemini-2.5-flash`,
    or open **Settings** in the app and choose **gemini** there.
 4. You only need **one** provider’s key at a time; the other can stay blank.
+
+### Outlook calendar sync setup (~3 minutes)
+
+The calendar sync uses Microsoft's device code flow (public client - no client secret to manage). Works for both personal outlook.com accounts and Microsoft 365 work/school accounts with the same app registration.
+
+1. Go to https://portal.azure.com -> Azure Active Directory -> App registrations -> New registration.
+2. Name: anything (e.g. `Legal Docket`).
+3. Supported account types: choose "Accounts in any organizational directory and personal Microsoft accounts" (covers personal + work).
+4. Redirect URI: leave blank (not needed for device code flow).
+5. Click Register. Copy the Application (client) ID.
+6. Go to API permissions -> Add a permission -> Microsoft Graph -> Delegated -> add `Calendars.Read` and `User.Read`.
+7. In the app: Settings -> Outlook calendar -> paste the Client ID -> Save.
+8. Open Calendar Sync, select Outlook, click Connect Outlook, visit the displayed URL, enter the code, and sign in.
+
+The token is cached at `data/ms_token_cache.json` (local only, gitignored). Click Sign out on Calendar Sync page to revoke.
+
+**No Outlook account?** Use **Demo seed meetings** on the Calendar Sync page to test the full workflow without connecting any account.
+
+#### Privacy note
+
+Event data (subject, body, attendees) is sent to your configured LLM (OpenAI or Gemini) during the Polish step - the same footprint as typed Quick Entry. The "What gets sent to the LLM" expander on each event card shows exactly what will leave your machine before you click Polish.
 
 ## Feedback capture
 

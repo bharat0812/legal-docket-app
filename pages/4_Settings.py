@@ -1,8 +1,9 @@
-"""Settings: lawyer profile, model, exports, feedback log."""
+"""Settings: lawyer/firm profile, LLM, Outlook, exports, feedback log."""
 
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import streamlit as st
 
@@ -16,6 +17,9 @@ page_chrome("Settings", "settings")
 
 settings = db.get_settings()
 
+# ---------------------------------------------------------------------------
+# 1. Lawyer profile
+# ---------------------------------------------------------------------------
 st.subheader("Lawyer profile")
 with st.form("profile"):
     name = st.text_input("Your name", value=settings.lawyer_name)
@@ -23,7 +27,7 @@ with st.form("profile"):
     sig = st.text_area(
         "Email signature (appended to mailto body)",
         value=settings.signature,
-        height=100,
+        height=80,
     )
     if st.form_submit_button("Save profile"):
         db.update_settings(lawyer_name=name, lawyer_email=email, signature=sig)
@@ -31,6 +35,72 @@ with st.form("profile"):
         st.rerun()
 
 st.divider()
+
+# ---------------------------------------------------------------------------
+# 2. Firm / invoice profile
+# ---------------------------------------------------------------------------
+st.subheader("Firm & invoice details")
+st.caption("Used on all generated PDF invoices.")
+
+with st.form("firm_profile"):
+    c1, c2 = st.columns(2)
+    firm_name = c1.text_input("Firm name", value=settings.firm_name,
+                               placeholder="Your firm's full legal name")
+    firm_phone = c2.text_input("Phone", value=settings.firm_phone,
+                                placeholder="Firm phone number")
+    firm_address = st.text_input("Address", value=settings.firm_address,
+                                  placeholder="Street address, City, Province, Postal code")
+    firm_email = st.text_input("Firm email", value=settings.firm_email,
+                                placeholder="Firm billing email")
+
+    st.markdown("**HST & payment**")
+    c3, c4 = st.columns(2)
+    hst_no = c3.text_input("HST Registration No.", value=settings.hst_registration_no,
+                             placeholder="Your HST registration number")
+    payment_terms = c4.text_input("Payment terms", value=settings.payment_terms,
+                                   placeholder="Net 30 Days")
+    interest_clause = st.text_area(
+        "Interest clause",
+        value=settings.interest_clause,
+        height=70,
+        placeholder="Interest at the rate of 2.0% per month…",
+    )
+
+    st.markdown("**Banking (for payment instructions block)**")
+    bc1, bc2 = st.columns(2)
+    bank_name = bc1.text_input("Bank name", value=settings.bank_name, placeholder="Bank name")
+    bank_address = bc2.text_input("Bank address", value=settings.bank_address,
+                                   placeholder="Branch address")
+    bc3, bc4, bc5 = st.columns(3)
+    bank_transit = bc3.text_input("Transit No.", value=settings.bank_transit, placeholder="Transit No.")
+    bank_institution = bc4.text_input("Institution No.", value=settings.bank_institution,
+                                       placeholder="Institution No.")
+    bank_account = bc5.text_input("Account No.", value=settings.bank_account,
+                                   placeholder="Account No.")
+
+    if st.form_submit_button("Save firm details"):
+        db.update_settings(
+            firm_name=firm_name,
+            firm_address=firm_address,
+            firm_phone=firm_phone,
+            firm_email=firm_email,
+            hst_registration_no=hst_no,
+            payment_terms=payment_terms,
+            interest_clause=interest_clause,
+            bank_name=bank_name,
+            bank_address=bank_address,
+            bank_transit=bank_transit,
+            bank_institution=bank_institution,
+            bank_account=bank_account,
+        )
+        st.success("Saved.")
+        st.rerun()
+
+st.divider()
+
+# ---------------------------------------------------------------------------
+# 3. LLM (polish step)
+# ---------------------------------------------------------------------------
 st.subheader("LLM (polish step)")
 with st.form("model"):
     provider = st.radio(
@@ -67,11 +137,38 @@ with st.form("model"):
         st.rerun()
 
 st.divider()
+
+# ---------------------------------------------------------------------------
+# 4. Outlook / MSAL (Phase 2 — just the client ID for now)
+# ---------------------------------------------------------------------------
+st.subheader("Outlook calendar (Microsoft 365 / personal)")
+st.caption(
+    "Provide your Azure app **Client ID** to enable calendar sync. "
+    "See README for registration steps (takes ~3 minutes)."
+)
+with st.form("outlook"):
+    ms_client_id = st.text_input(
+        "Azure app Client ID",
+        value=settings.ms_client_id,
+        type="password",
+        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+        help="No client secret needed — device code flow only.",
+    )
+    if st.form_submit_button("Save Outlook settings"):
+        db.update_settings(ms_client_id=ms_client_id.strip())
+        st.success("Saved.")
+        st.rerun()
+
+st.divider()
+
+# ---------------------------------------------------------------------------
+# 5. Export your data
+# ---------------------------------------------------------------------------
 st.subheader("Export your data")
 
 all_entries = db.entries_in_range(
-    start=__import__("datetime").date(1970, 1, 1),
-    end=__import__("datetime").date(9999, 12, 31),
+    start=date(1970, 1, 1),
+    end=date(9999, 12, 31),
 )
 all_matters = db.list_matters(active_only=False)
 
@@ -98,6 +195,10 @@ c2.download_button(
 )
 
 st.divider()
+
+# ---------------------------------------------------------------------------
+# 6. Feedback log
+# ---------------------------------------------------------------------------
 st.subheader("Feedback log")
 events = db.list_feedback()
 if not events:
